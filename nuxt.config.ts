@@ -18,4 +18,7 @@ app: {
     ],
   },
 },
+runtimeConfig: {
+  openLibraryContact: '',
+},
 })
