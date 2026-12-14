@@ -1,13 +1,10 @@
-
 <script setup lang="ts">
-import type {
-  BooksResponse,
-  SearchMode,
-} from '#shared/types/book'
-
+import type { BooksResponse, SearchMode } from '#shared/types/book'
 import BookCard from '~/components/books/BookCard.vue'
 import BookCardSkeleton from '~/components/books/BookCardSkeleton.vue'
+import { useLibraryStore } from '~/stores/library'
 
+const library = useLibraryStore()
 const searchInput = ref('')
 const searchMode = ref<SearchMode>('all')
 
@@ -17,11 +14,7 @@ const request = ref({
   page: 1,
 })
 
-const {
-  data,
-  status,
-  execute,
-} = useFetch<BooksResponse>('/api/books', {
+const { data, status, execute } = useFetch<BooksResponse>('/api/books', {
   key: 'bookspace-catalog',
   query: request,
   immediate: false,
@@ -31,20 +24,16 @@ const {
 
 const books = computed(() => data.value?.books ?? [])
 const total = computed(() => data.value?.total ?? 0)
-
 const isLoading = computed(() => status.value === 'pending')
-
 const hasSearched = computed(() => request.value.q.length >= 2)
 
 const totalPages = computed(() => {
   const limit = data.value?.limit ?? 12
-
   return Math.min(100, Math.ceil(total.value / limit))
 })
 
 const isSearchValid = computed(() => {
   const length = searchInput.value.trim().length
-
   return length >= 2 && length <= 100
 })
 
@@ -70,11 +59,7 @@ async function changePage(page: number): Promise<void> {
     return
   }
 
-  request.value = {
-    ...request.value,
-    page,
-  }
-
+  request.value = { ...request.value, page }
   await execute()
 }
 
@@ -87,21 +72,14 @@ useSeoMeta({
 <template>
   <section class="container catalog">
     <div class="catalog__heading">
-      <span class="catalog__label">
-        ОТКРОЙ НОВУЮ ИСТОРИЮ
-      </span>
-
+      <span class="catalog__label">ОТКРОЙ НОВУЮ ИСТОРИЮ</span>
       <h1>Каталог книг</h1>
-
-      <p>
-        Твоя следующая любимая книга уже ждёт тебя.
-      </p>
+      <p>Твоя следующая любимая книга уже ждёт тебя.</p>
     </div>
 
     <form class="search-form" @submit.prevent="handleSearch">
       <div class="search-form__field">
         <label for="book-search">Поисковый запрос</label>
-
         <input
           id="book-search"
           v-model="searchInput"
@@ -116,12 +94,7 @@ useSeoMeta({
 
       <div class="search-form__field">
         <label for="search-mode">Искать по</label>
-
-        <select
-          id="search-mode"
-          v-model="searchMode"
-          :disabled="isLoading"
-        >
+        <select id="search-mode" v-model="searchMode" :disabled="isLoading">
           <option value="all">Всем полям</option>
           <option value="title">Названию</option>
           <option value="author">Автору</option>
@@ -137,18 +110,10 @@ useSeoMeta({
       </button>
     </form>
 
-    <div
-      v-if="isLoading"
-      class="catalog__results"
-      aria-busy="true"
-    >
+    <div v-if="isLoading" class="catalog__results" aria-busy="true">
       <p role="status">Ищем книги...</p>
-
       <div class="catalog__grid">
-        <BookCardSkeleton
-          v-for="index in 12"
-          :key="index"
-        />
+        <BookCardSkeleton v-for="index in 12" :key="index" />
       </div>
     </div>
 
@@ -158,46 +123,27 @@ useSeoMeta({
       role="alert"
     >
       <h2>Не удалось загрузить книги</h2>
-
       <p>Проверь подключение к интернету и попробуй снова.</p>
-
-      <button
-        type="button"
-        class="catalog__button"
-        @click="execute()"
-      >
+      <button type="button" class="catalog__button" @click="execute()">
         Повторить запрос
       </button>
     </div>
 
-    <div
-      v-else-if="!hasSearched || status === 'idle'"
-      class="catalog__state"
-    >
+    <div v-else-if="!hasSearched || status === 'idle'" class="catalog__state">
       <h2>С какой истории начнём?</h2>
-
-      <p>
-        Введи название книги или имя любимого автора.
-      </p>
+      <p>Введи название книги или имя любимого автора.</p>
     </div>
 
-    <div
-      v-else-if="status === 'success'"
-      class="catalog__results"
-    >
+    <div v-else-if="status === 'success'" class="catalog__results">
       <div v-if="books.length === 0" class="catalog__state">
         <h2>Книги не найдены</h2>
-
         <p>Попробуй изменить поисковый запрос.</p>
       </div>
 
       <template v-else>
         <div class="catalog__summary">
           <h2>Результаты поиска</h2>
-
-          <p role="status">
-            Найдено: {{ total.toLocaleString('ru-RU') }}
-          </p>
+          <p role="status">Найдено: {{ total.toLocaleString('ru-RU') }}</p>
         </div>
 
         <div class="catalog__grid">
@@ -205,15 +151,14 @@ useSeoMeta({
             v-for="book in books"
             :key="book.id"
             :book="book"
+            :saved="library.hasBook(book.id)"
+            :ready="library.ready"
+            @add="library.addBook"
           />
         </div>
       </template>
 
-      <nav
-        v-if="totalPages > 1"
-        class="pagination"
-        aria-label="Страницы каталога"
-      >
+      <nav v-if="totalPages > 1" class="pagination" aria-label="Страницы каталога">
         <button
           type="button"
           :disabled="request.page <= 1"
@@ -221,11 +166,7 @@ useSeoMeta({
         >
           ← Назад
         </button>
-
-        <span aria-live="polite">
-          {{ request.page }} из {{ totalPages }}
-        </span>
-
+        <span aria-live="polite">{{ request.page }} из {{ totalPages }}</span>
         <button
           type="button"
           :disabled="request.page >= totalPages"
@@ -238,11 +179,7 @@ useSeoMeta({
 
     <p class="catalog__source">
       Источник данных:
-      <a
-        href="https://openlibrary.org"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
+      <a href="https://openlibrary.org" target="_blank" rel="noopener noreferrer">
         Open Library
       </a>
     </p>

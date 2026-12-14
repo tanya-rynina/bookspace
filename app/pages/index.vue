@@ -1,27 +1,26 @@
 <script setup lang="ts">
-interface ReadingStat {
-  label: string
-  value: number
-  description: string
-}
+import { useLibraryStore } from '~/stores/library'
+import ReadingActions from '~/components/books/ReadingActions.vue'
 
-const stats: ReadingStat[] = [
+const library = useLibraryStore()
+
+const stats = computed(() => [
   {
     label: 'Читаю',
-    value: 0,
+    value: library.readingBooks.length,
     description: 'Книги в процессе',
   },
   {
     label: 'Прочитано',
-    value: 0,
+    value: library.completedBooks.length,
     description: 'Завершённые истории',
   },
   {
     label: 'В планах',
-    value: 0,
+    value: library.plannedBooks.length,
     description: 'Будущие открытия',
   },
-]
+])
 
 useSeoMeta({
   title: 'BookSpace — твоё книжное пространство',
@@ -32,44 +31,21 @@ useSeoMeta({
 <template>
   <div class="container home">
     <section class="hero">
-      <span class="hero__label">
-        ТВОЁ КНИЖНОЕ ПРОСТРАНСТВО
-      </span>
-
-      <h1 class="hero__title">
-        Между страницами — целый мир.
-      </h1>
-
+      <span class="hero__label">ТВОЁ КНИЖНОЕ ПРОСТРАНСТВО</span>
+      <h1 class="hero__title">Между страницами — целый мир.</h1>
       <p class="hero__description">
-        Находи новые истории, собирай любимые книги
-        и наслаждайся каждым моментом чтения.
+        Находи новые истории, собирай любимые книги и наслаждайся каждым моментом чтения.
       </p>
-
-      <NuxtLink to="/catalog" class="hero__button">
-        Найти книгу →
-      </NuxtLink>
+      <NuxtLink to="/catalog" class="hero__button">Найти книгу →</NuxtLink>
     </section>
 
     <section class="overview">
       <h2>Твоя библиотека</h2>
-
       <div class="overview__grid">
-        <article
-          v-for="stat in stats"
-          :key="stat.label"
-          class="stat-card"
-        >
-          <p class="stat-card__label">
-            {{ stat.label }}
-          </p>
-
-          <p class="stat-card__value">
-            {{ stat.value }}
-          </p>
-
-          <p class="stat-card__description">
-            {{ stat.description }}
-          </p>
+        <article v-for="stat in stats" :key="stat.label" class="stat-card">
+          <p class="stat-card__label">{{ stat.label }}</p>
+          <p class="stat-card__value">{{ library.ready ? stat.value : '—' }}</p>
+          <p class="stat-card__description">{{ stat.description }}</p>
         </article>
       </div>
     </section>
@@ -77,15 +53,53 @@ useSeoMeta({
     <section class="reading">
       <h2>Продолжить чтение</h2>
 
-      <div class="reading__empty">
-        <h3>Здесь появятся твои книги</h3>
+      <p v-if="!library.ready" role="status">Загружаем книги...</p>
 
-        <p>Добавь первую книгу в свою библиотеку.</p>
-
-        <NuxtLink to="/catalog">
-          Перейти в каталог →
-        </NuxtLink>
+      <div v-else-if="library.readingBooks.length" class="reading__list">
+        <article
+          v-for="book in library.readingBooks.slice(0, 3)"
+          :key="book.id"
+          class="reading__item"
+        >
+          <h3>{{ book.title }}</h3>
+          <p>{{ book.authors.join(', ') || 'Автор неизвестен' }}</p>
+          <progress
+            v-if="book.totalPages"
+            :value="book.currentPage"
+            :max="book.totalPages"
+            :aria-label="`Прогресс: ${book.title}`"
+          />
+          <p>{{ book.currentPage }} из {{ book.totalPages ?? '?' }} страниц</p>
+          <ReadingActions :book="book" />
+          <NuxtLink :to="`/books/${book.id}`">Продолжить →</NuxtLink>
+        </article>
       </div>
+
+      <div v-else class="reading__empty">
+        <h3>Время начать новую историю</h3>
+        <p>Выбери книгу и установи статус «Читаю».</p>
+        <NuxtLink to="/library">Перейти в библиотеку →</NuxtLink>
+      </div>
+    </section>
+
+    <section class="history">
+      <h2>Дневник чтения</h2>
+      <p v-if="!library.ready" role="status">Загружаем историю...</p>
+      <template v-else>
+        <p>Всего записано страниц: <strong>{{ library.loggedPages }}</strong></p>
+        <p v-if="!library.recentReadingDays.length" class="history__empty">
+          Пока нет записей. Добавь прочитанные страницы, чтобы начать дневник.
+        </p>
+        <template v-else>
+          <p>Последние 7 дней с активностью</p>
+          <ul class="history__list">
+            <li v-for="day in library.recentReadingDays" :key="day.date">
+              <time :datetime="day.date">{{ day.date.split('-').reverse().join('.') }}</time>
+              <strong>+{{ day.pages }} стр.</strong>
+            </li>
+          </ul>
+        </template>
+      </template>
     </section>
   </div>
 </template>
@@ -188,6 +202,73 @@ useSeoMeta({
       color: var(--color-primary);
       font-weight: 600;
     }
+  }
+
+  &__list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    margin-top: 20px;
+  }
+
+  &__item {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 24px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    overflow-wrap: anywhere;
+
+    p {
+      color: var(--color-text-secondary);
+      font-size: 13px;
+    }
+
+    progress {
+      width: 100%;
+      accent-color: var(--color-primary);
+    }
+
+    a {
+      margin-top: auto;
+      color: var(--color-primary);
+      font-weight: 600;
+    }
+  }
+}
+
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  &__empty, &__list {
+    padding: 20px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  &__list {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+    list-style: none;
+
+    li {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+  }
+}
+
+@media (max-width: 768px) {
+  .reading__list {
+    grid-template-columns: 1fr;
   }
 }
 

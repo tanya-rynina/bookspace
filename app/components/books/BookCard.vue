@@ -1,9 +1,14 @@
-
 <script setup lang="ts">
 import type { Book } from '#shared/types/book'
 
 const props = defineProps<{
   book: Book
+  saved: boolean
+  ready: boolean
+}>()
+
+const emit = defineEmits<{
+  add: [book: Book]
 }>()
 
 const imageFailed = ref(false)
@@ -40,19 +45,32 @@ watch(
     </div>
 
     <div class="book-card__body">
-      <h3 class="book-card__title">
-        {{ book.title }}
-      </h3>
-
-      <p class="book-card__author">
-        {{ authors }}
+      <h3 class="book-card__title">{{ book.title }}</h3>
+      <p class="book-card__author">{{ authors }}</p>
+      <p class="book-card__year">{{ book.year ?? 'Год неизвестен' }}</p>
+      <p class="book-card__pages">
+        {{ book.totalPages === null ? 'Количество страниц неизвестно' : `${book.totalPages} стр.` }}
       </p>
 
-      <p class="book-card__year">
-        {{ book.year ?? 'Год неизвестен' }}
-      </p>
+      <button
+        type="button"
+        class="book-card__add"
+        :disabled="!ready || saved"
+        @click="emit('add', book)"
+      >
+        {{ saved ? '✓ В библиотеке' : '+ В библиотеку' }}
+      </button>
+
+      <NuxtLink
+        v-if="saved"
+        :to="`/books/${book.id}`"
+        class="book-card__link"
+      >
+        Мой прогресс →
+      </NuxtLink>
 
       <a
+        v-else
         :href="`https://openlibrary.org/works/${book.id}`"
         target="_blank"
         rel="noopener noreferrer"
@@ -137,10 +155,32 @@ watch(
   }
 
   &__author,
-  &__year {
+  &__year,
+  &__pages {
     color: var(--color-text-secondary);
     font-size: 13px;
     overflow-wrap: anywhere;
+  }
+
+  &__add {
+    margin-top: 12px;
+    padding: 10px 12px;
+    min-height: 44px;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: var(--color-primary);
+    color: white;
+    font-size: 13px;
+
+    &:hover:not(:disabled) {
+      opacity: 0.85;
+    }
+
+    &:disabled {
+      background: var(--color-primary-light);
+      color: var(--color-primary);
+      cursor: not-allowed;
+    }
   }
 
   &__link {
